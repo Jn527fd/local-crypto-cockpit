@@ -1,0 +1,13 @@
+.git/
+.agents/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.pytest_cache/
+prices.csv
+lstm_model.pth
+* Historical Data.csv
+data/
+*.db
+*.db-shm
+*.db-wal

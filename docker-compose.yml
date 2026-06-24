@@ -1,0 +1,24 @@
+services:
+  app:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      PYTHONUNBUFFERED: "1"
+      COINGECKO_BASE_URL: "https://api.coingecko.com/api/v3"
+      COINGECKO_TIMEOUT_SECONDS: "10"
+      CRYPTO_TRACKER_DB_PATH: "/app/data/crypto_tracker.db"
+      CRYPTO_TRACKER_MODEL_DIR: "/app/data/models"
+      PRICE_CACHE_TTL_SECONDS: "10"
+      PRICE_RETRY_ATTEMPTS: "2"
+      PRICE_RETRY_BACKOFF_SECONDS: "0.25"
+      PRICE_POLL_THROTTLE_SECONDS: "5"
+      DEFAULT_REFRESH_SECONDS: "15"
+      DEFAULT_STARTING_CASH: "10000"
+      DEFAULT_STARTING_COINS: "0"
+    command: python app.py
+    volumes:
+      - crypto_tracker_data:/app/data
+
+volumes:
+  crypto_tracker_data:

@@ -1,0 +1,50 @@
+# Python caches and build output
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+build/
+dist/
+*.egg-info/
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Test and tooling caches
+.coverage
+coverage.xml
+htmlcov/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+playwright-report/
+test-results/
+
+# JavaScript/local browser tooling
+node_modules/
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+
+# Local app data
+data/
+*.db
+*.sqlite
+*.sqlite3
+prices.csv
+
+# Notebook checkpoints
+.ipynb_checkpoints/
+
+# OS/editor noise
+.DS_Store
+Thumbs.db
+*.log
+.idea/
+.vscode/

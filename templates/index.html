@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Crypto Tracker</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+    <script defer src="{{ url_for('static', filename='app.js') }}"></script>
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar">
+        <div>
+          <h1>Crypto Tracker</h1>
+          <p>Local price monitor</p>
+        </div>
+        <div class="status" id="status" data-state="idle">Idle</div>
+      </header>
+
+      <section class="profile-bar" aria-label="Local profile">
+        <label class="field">
+          <span>Profile</span>
+          <select id="profileSelect"></select>
+        </label>
+        <label class="field">
+          <span>New profile</span>
+          <input id="newProfileName" type="text" maxlength="40" autocomplete="off">
+        </label>
+        <button id="createProfile" type="button">Create</button>
+        <span id="profileState">Loading</span>
+      </section>
+
+      <section class="toolbar" aria-label="Tracker controls">
+        <label class="field">
+          <span>Coin</span>
+          <input id="coinSearch" type="search" value="{{ default_coin.name }} ({{ default_coin.symbol }})" autocomplete="off">
+          <input id="selectedCoinId" type="hidden" value="{{ default_coin.id }}">
+          <div id="coinResults" class="coin-results" role="listbox"></div>
+        </label>
+
+        <label class="field field-small">
+          <span>Refresh</span>
+          <span class="inline-input">
+            <input id="refreshInterval" type="number" min="5" max="300" step="1" value="{{ default_refresh_seconds }}">
+            <span>sec</span>
+          </span>
+        </label>
+
+        <button id="refreshNow" type="button">Refresh</button>
+      </section>
+
+      <nav class="tabs" aria-label="Dashboard sections">
+        <button class="tab-button is-active" type="button" data-tab="track" aria-selected="true" aria-controls="tab-track">Track</button>
+        <button class="tab-button" type="button" data-tab="predict" aria-selected="false" aria-controls="tab-predict">Predict</button>
+        <button class="tab-button" type="button" data-tab="backtest" aria-selected="false" aria-controls="tab-backtest">Backtest</button>
+        <button class="tab-button" type="button" data-tab="guess" aria-selected="false" aria-controls="tab-guess">Guess</button>
+        <button class="tab-button" type="button" data-tab="game" aria-selected="false" aria-controls="tab-game">Game</button>
+      </nav>
+
+      <section id="tab-track" class="tab-panel is-active" data-tab-panel="track" tabindex="0">
+        <section class="portfolio-cockpit" aria-label="Portfolio cockpit">
+          <div class="section-heading">
+            <h2>Portfolio</h2>
+            <span id="portfolioState">Loading</span>
+          </div>
+          <div class="cockpit-grid">
+            <div class="cockpit-metric">
+              <span>Total value</span>
+              <strong id="portfolioValue">$--</strong>
+              <small id="portfolioAllocation">No holdings</small>
+            </div>
+            <div class="cockpit-metric">
+              <span>Profit/Loss</span>
+              <strong id="portfolioPnl">$--</strong>
+              <small id="portfolioPnlDetail">--</small>
+            </div>
+            <div class="cockpit-status">
+              <span>Watchlist</span>
+              <strong id="portfolioWatchlist">--</strong>
+              <small>tracked coins</small>
+            </div>
+            <div class="cockpit-status">
+              <span>Alerts</span>
+              <strong id="portfolioAlerts">--</strong>
+              <small>active events</small>
+            </div>
+          </div>
+          <div class="holding-controls">
+            <label class="field">
+              <span>Holding quantity</span>
+              <input id="holdingQuantity" type="number" min="0" step="0.00000001" value="0">
+            </label>
+            <label class="field">
+              <span>Average cost</span>
+              <input id="holdingAverageCost" type="number" min="0" step="0.0001" value="0">
+            </label>
+            <button id="saveHolding" type="button">Save Holding</button>
+          </div>
+          <div class="portfolio-lists">
+            <div>
+              <div class="mini-heading">
+                <span>Allocation</span>
+              </div>
+              <div id="portfolioHoldings" class="portfolio-holdings"></div>
+            </div>
+            <div>
+              <div class="mini-heading">
+                <span>Activity</span>
+              </div>
+              <ol id="portfolioTransactions" class="portfolio-transactions"></ol>
+            </div>
+          </div>
+        </section>
+
+        <section class="price-panel" aria-live="polite">
+          <div>
+            <p class="eyebrow" id="selectedCoin">Bitcoin</p>
+            <div class="price" id="currentPrice">$--</div>
+          </div>
+          <div class="metrics">
+            <div>
+              <span>24h</span>
+              <strong id="dailyChange">--</strong>
+            </div>
+            <div>
+              <span>Updated</span>
+              <strong id="updatedAt">--</strong>
+            </div>
+          </div>
+        </section>
+
+        <section class="briefing-panel" aria-label="Market briefing">
+          <div class="section-heading">
+            <h2>Market Briefing</h2>
+            <span id="briefingState">Waiting</span>
+          </div>
+          <p id="briefingHeadline" class="briefing-headline">Waiting for local price data.</p>
+          <div class="briefing-grid">
+            <div>
+              <span>Price</span>
+              <p id="briefingPrice">--</p>
+            </div>
+            <div>
+              <span>Trend</span>
+              <p id="briefingTrend">--</p>
+            </div>
+            <div>
+              <span>Risk</span>
+              <p id="briefingRisk">--</p>
+            </div>
+            <div>
+              <span>Alerts</span>
+              <p id="briefingAlerts">--</p>
+            </div>
+            <div>
+              <span>Model confidence</span>
+              <p id="briefingConfidence">--</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="watchlist-panel" aria-label="Watchlist">
+          <div class="section-heading">
+            <h2>Watchlist</h2>
+            <span id="watchlistState">Loading</span>
+          </div>
+          <div class="watchlist-actions">
+            <button id="addCurrentCoin" type="button">Add Current</button>
+          </div>
+          <div id="watchlistRows" class="watchlist-rows"></div>
+        </section>
+
+        <section class="alert-panel" aria-label="Alerts">
+          <div class="section-heading">
+            <h2>Alerts</h2>
+            <span id="alertState">Loading</span>
+          </div>
+          <div class="alert-controls">
+            <label class="field">
+              <span>Type</span>
+              <select id="alertType">
+                <option value="above">Price above</option>
+                <option value="below">Price below</option>
+                <option value="percent_change">Percent move</option>
+                <option value="classifier_flip">Classifier flip</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Threshold</span>
+              <input id="alertThreshold" type="number" min="0" step="0.0001" value="1">
+            </label>
+            <button id="addAlert" type="button">Add Alert</button>
+            <button id="clearAlerts" type="button" class="secondary-button">Clear Events</button>
+          </div>
+          <div id="alertRules" class="alert-rules"></div>
+          <ol id="alertEvents" class="alert-events"></ol>
+        </section>
+
+        <section class="chart-panel" aria-label="Price history">
+          <div class="section-heading">
+            <h2>Price History</h2>
+            <span id="pointCount">0 points</span>
+          </div>
+          <div class="chart-controls" aria-label="Chart range">
+            <button type="button" class="range-button" data-range="live">Live</button>
+            <button type="button" class="range-button is-active" data-range="1h">1H</button>
+            <button type="button" class="range-button" data-range="1d">1D</button>
+            <button type="button" class="range-button" data-range="7d">7D</button>
+            <button type="button" class="range-button" data-range="30d">30D</button>
+            <label class="chart-compare">
+              <span>Compare</span>
+              <select id="chartComparison">
+                <option value="">None</option>
+                {% for coin in default_coins %}
+                <option value="{{ coin.id }}">{{ coin.symbol or coin.id }}</option>
+                {% endfor %}
+              </select>
+            </label>
+            <div class="chart-zoom" aria-label="Chart zoom">
+              <button id="chartZoomOut" type="button" title="Zoom out">-</button>
+              <button id="chartZoomIn" type="button" title="Zoom in">+</button>
+              <button id="chartResetZoom" type="button" title="Reset chart zoom">Reset</button>
+            </div>
+            <label class="chart-scrubber">
+              <span>Window</span>
+              <input id="chartScrubber" type="range" min="20" max="100" step="5" value="100">
+            </label>
+            <span id="chartStatus">Waiting</span>
+            <span id="chartSummary">--</span>
+          </div>
+          <div class="chart-canvas-wrap">
+            <canvas id="priceChart" width="960" height="320"></canvas>
+            <div id="chartTooltip" class="chart-tooltip" hidden></div>
+          </div>
+          <ol id="chartAnnotations" class="chart-annotations"></ol>
+        </section>
+
+        <section class="updates">
+          <h2>Recent Updates</h2>
+          <ol id="recentPrices"></ol>
+        </section>
+      </section>
+
+      <section id="tab-predict" class="tab-panel" data-tab-panel="predict" tabindex="0" hidden>
+        <section class="prediction-panel" aria-label="Predictions">
+          <div class="section-heading">
+            <h2>Predictions</h2>
+            <span id="predictionState">Collecting</span>
+          </div>
+          <div class="training-controls">
+            <label class="field">
+              <span>Training epochs</span>
+              <input id="trainingEpochs" type="number" min="1" max="200" step="1" value="25">
+            </label>
+            <button id="trainLstm" type="button">Train LSTM</button>
+            <span id="trainingStatus">Not trained</span>
+          </div>
+          <div class="prediction-grid">
+            <div class="prediction-item">
+              <span>LSTM</span>
+              <strong id="lstmPrediction">--</strong>
+              <small id="lstmDetail">--</small>
+            </div>
+            <div class="prediction-item">
+              <span>Classifier</span>
+              <strong id="classifierPrediction">--</strong>
+              <small id="classifierDetail">--</small>
+            </div>
+          </div>
+        </section>
+
+        <section class="model-panel" aria-label="Model evaluation">
+          <div class="section-heading">
+            <h2>Model Evaluation</h2>
+            <span id="modelMetricsState">Waiting</span>
+          </div>
+          <div class="model-metrics-grid">
+            <div>
+              <span>Classifier accuracy</span>
+              <strong id="classifierMetric">--</strong>
+              <small id="classifierMetricDetail">--</small>
+            </div>
+            <div>
+              <span>LSTM error</span>
+              <strong id="lstmMetric">--</strong>
+              <small id="lstmMetricDetail">--</small>
+            </div>
+            <div>
+              <span>Avg confidence</span>
+              <strong id="confidenceMetric">--</strong>
+              <small>resolved from stored predictions</small>
+            </div>
+          </div>
+          <ol id="predictionLog" class="prediction-log"></ol>
+        </section>
+
+        <section class="export-panel" aria-label="Exports">
+          <div class="section-heading">
+            <h2>Exports</h2>
+            <span>Local files</span>
+          </div>
+          <div class="download-actions">
+            <a id="exportPrices" href="/api/export/prices?coin=bitcoin">Prices CSV</a>
+            <a id="exportGuesses" href="/api/export/guesses?coin=bitcoin">Guesses CSV</a>
+            <a id="exportPredictions" href="/api/export/predictions?coin=bitcoin">Predictions CSV</a>
+            <a id="exportGames" href="/api/export/game_sessions?coin=bitcoin">Games CSV</a>
+            <a id="exportReport" href="/api/report?coin=bitcoin">Report MD</a>
+          </div>
+        </section>
+      </section>
+
+      <section id="tab-backtest" class="tab-panel" data-tab-panel="backtest" tabindex="0" hidden>
+        <section class="backtest-panel" aria-label="Backtesting">
+          <div class="section-heading">
+            <h2>Backtest</h2>
+            <span id="backtestState">Not run</span>
+          </div>
+          <div class="backtest-controls">
+            <label class="field">
+              <span>Strategy</span>
+              <select id="backtestStrategy">
+                <option value="classifier">Classifier only</option>
+                <option value="momentum">Momentum</option>
+                <option value="mean_reversion">Mean reversion</option>
+                <option value="hold">Hold</option>
+                <option value="random_baseline">Random baseline</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Starting cash</span>
+              <input id="backtestCash" type="number" min="0" step="100" value="10000">
+            </label>
+            <label class="field">
+              <span>Starting coins</span>
+              <input id="backtestCoins" type="number" min="0" step="0.0001" value="0">
+            </label>
+            <button id="runBacktest" type="button">Run Backtest</button>
+          </div>
+          <div class="backtest-grid">
+            <div>
+              <span>Win rate</span>
+              <strong id="backtestWinRate">--</strong>
+              <small id="backtestWinDetail">--</small>
+            </div>
+            <div>
+              <span>Profit/Loss</span>
+              <strong id="backtestProfit">--</strong>
+              <small id="backtestTradeDetail">--</small>
+            </div>
+            <div>
+              <span>Drawdown</span>
+              <strong id="backtestDrawdown">--</strong>
+              <small>max simulated drawdown</small>
+            </div>
+          </div>
+          <ol id="backtestLog" class="backtest-log"></ol>
+        </section>
+      </section>
+
+      <section id="tab-guess" class="tab-panel" data-tab-panel="guess" tabindex="0" hidden>
+        <section class="guess-panel" aria-label="Guessing and accuracy">
+          <div class="section-heading">
+            <h2>Guessing</h2>
+            <span id="guessState">Waiting</span>
+          </div>
+          <div class="guess-actions">
+            <button id="guessUp" type="button">Up</button>
+            <button id="guessDown" type="button" class="secondary-button">Down</button>
+          </div>
+          <div class="accuracy-grid">
+            <div>
+              <span>User</span>
+              <strong id="userAccuracy">--</strong>
+            </div>
+            <div>
+              <span>Model</span>
+              <strong id="modelAccuracy">--</strong>
+            </div>
+          </div>
+          <ol id="accuracyLog" class="accuracy-log"></ol>
+        </section>
+      </section>
+
+      <section id="tab-game" class="tab-panel" data-tab-panel="game" tabindex="0" hidden>
+        <section class="game-panel" aria-label="Trading game">
+          <div class="section-heading">
+            <h2>Trading Game</h2>
+            <span id="gameState">Stopped</span>
+          </div>
+          <div class="game-settings">
+            <label class="field">
+              <span>Model strategy</span>
+              <select id="gameStrategy">
+                <option value="classifier">Classifier only</option>
+                <option value="momentum">Momentum</option>
+                <option value="mean_reversion">Mean reversion</option>
+                <option value="hold">Hold</option>
+                <option value="random_baseline">Random baseline</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Starting cash</span>
+              <input id="startingCash" type="number" min="0" step="100" value="{{ default_starting_cash }}">
+            </label>
+            <label class="field">
+              <span>Starting coins</span>
+              <input id="startingCoins" type="number" min="0" step="0.0001" value="{{ default_starting_coins }}">
+            </label>
+            <button id="startGame" type="button">Start</button>
+            <button id="stopGame" type="button" class="secondary-button">Stop</button>
+          </div>
+          <div class="game-actions">
+            <label class="field">
+              <span>Buy USD</span>
+              <input id="buyAmount" type="number" min="0" step="10" value="100">
+            </label>
+            <button id="buyButton" type="button">Buy</button>
+            <label class="field">
+              <span>Sell coins</span>
+              <input id="sellAmount" type="number" min="0" step="0.0001" value="0.01">
+            </label>
+            <button id="sellButton" type="button" class="secondary-button">Sell</button>
+          </div>
+          <div class="portfolio-grid">
+            <div>
+              <span>User value</span>
+              <strong id="userGameValue">--</strong>
+              <small id="userGameDetail">--</small>
+            </div>
+            <div>
+              <span>Model value</span>
+              <strong id="modelGameValue">--</strong>
+              <small id="modelGameDetail">--</small>
+            </div>
+          </div>
+          <div class="game-actions-log">
+            <span id="lastUserAction">User: --</span>
+            <span id="lastModelAction">Model: --</span>
+          </div>
+        </section>
+      </section>
+    </main>
+  </body>
+</html>
