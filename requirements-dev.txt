@@ -1,2 +1,2 @@
 mypy==1.11.2
-playwright>=1.45,<2
+playwright>=1.60.0,<2
